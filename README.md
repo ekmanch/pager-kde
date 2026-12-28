@@ -12,7 +12,7 @@ Three styles, selectable in the widget settings.
 | Pills | Dots | Numbers |
 | :---: | :---: | :---: |
 | ![Pills style](docs/media/pill-style.gif) | ![Dots style](docs/media/dot-style.gif) | ![Numbers style](docs/media/number-style.gif) |
-| Translucent dots, with the current desktop drawn as a solid white pill | Translucent dots, with the current desktop drawn as a solid dot | Desktop numbers, with the current one coloured |
+| Translucent dots, with the current desktop drawn as a solid white pill | Translucent dots, with the current desktop drawn as a solid white dot | Desktop numbers, with the current one coloured |
 
 ## Install
 

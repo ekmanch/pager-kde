@@ -199,8 +199,8 @@ KCM.SimpleKCM {
         ColorRow {
             Kirigami.FormData.label: i18n("Active color:")
             value: page.cfg_activeColor
-            // Matches main.qml: white for pills, the accent colour otherwise.
-            defaultColor: styleCombo.currentIndex === 0 ? "#ffffff" : Kirigami.Theme.highlightColor
+            // Matches main.qml: the accent colour for numbers, white otherwise.
+            defaultColor: styleCombo.currentIndex === 2 ? Kirigami.Theme.highlightColor : "#ffffff"
             onPicked: color => page.cfg_activeColor = color
         }
 

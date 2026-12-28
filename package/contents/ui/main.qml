@@ -35,15 +35,16 @@ PlasmoidItem {
     // How strongly inactive pills and dots are filled, on top of the inactive
     // colour's own alpha. Translucent rather than a fixed grey, so it stays soft
     // over any panel or wallpaper and the active desktop stands out the most.
-    readonly property real inactiveFillAlpha: 0.5
+    // Lower for dots, where only the shade tells the active desktop apart.
+    readonly property real inactiveFillAlpha: style === styleDots ? 0.35 : 0.5
     readonly property int spacing: Math.max(0, cfgSpacing)
     readonly property int margin: Math.max(0, cfgMargin)
 
-    // Pills mark the active desktop by shape already, so they default to white;
-    // the other styles need the accent colour to tell it apart.
+    // Pills and dots default to white on translucent white; numbers need the
+    // accent colour to tell the active desktop apart.
     readonly property color activeColor: Plasmoid.configuration.activeColor !== ""
         ? Plasmoid.configuration.activeColor
-        : style === stylePills ? "#ffffff" : Kirigami.Theme.highlightColor
+        : style === styleNumbers ? Kirigami.Theme.highlightColor : "#ffffff"
     readonly property color inactiveColor: Plasmoid.configuration.inactiveColor !== ""
         ? Plasmoid.configuration.inactiveColor : "#ffffff"
     readonly property real activeOpacity: Plasmoid.configuration.activeOpacity / 100
