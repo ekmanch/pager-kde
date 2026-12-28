@@ -242,7 +242,8 @@ PlasmoidItem {
                             : root.dotSize
 
                         anchors.centerIn: parent
-                        visible: !cell.isNumber
+                        // Dots are drawn by the shader below.
+                        visible: root.style === root.stylePills
                         width: root.vertical ? thickness : cell.mainLength
                         height: root.vertical ? cell.mainLength : thickness
                         radius: Math.min(width, height) / 2
@@ -283,6 +284,95 @@ PlasmoidItem {
                         font.pixelSize: root.dotSize
                         textFormat: Text.PlainText
                     }
+                }
+            }
+        }
+
+        // Dots style: one solid marker moves between the dots. It first stretches
+        // until it reaches the new dot, then its tail catches up.
+        //
+        // It is a shader so that the move can run on the render thread. Other
+        // widgets may keep the panel's main thread busy for 100 ms or more right
+        // when the desktop changes (Panel Colorizer applying a preset, for one),
+        // and an ordinary animation freezes and then leaps ahead.
+        ShaderEffect {
+            id: dots
+
+            // Moves are numbered, and the phase runs from this move's number to
+            // the next. If a frame still has the phase of the interrupted move, the
+            // new one just has not started yet, instead of flashing somewhere else.
+            // The render thread animates the phase, this copy is only brought up
+            // to date when the animation stops.
+            property real phase: 1
+            property real move: 0
+            // The marker's ends when the move began and the desktop it goes to,
+            // as desktop indexes: 1.5 is halfway between the second and third.
+            property real fromStart: -1
+            property real fromEnd: -1
+            property real target: -1
+
+            readonly property real count: root.desktopCount
+            readonly property real dotSize: root.dotSize
+            readonly property real pitch: root.dotSize + root.spacing
+            // Room for the antialiased edge.
+            readonly property real padding: 1
+            readonly property real vertical: root.vertical ? 1 : 0
+            readonly property size area: Qt.size(width, height)
+            readonly property color markerColor: Qt.rgba(root.activeColor.r, root.activeColor.g, root.activeColor.b,
+                                                         root.activeColor.a * root.activeOpacity)
+            readonly property color dotColor: Qt.rgba(root.inactiveColor.r, root.inactiveColor.g, root.inactiveColor.b,
+                                                      root.inactiveColor.a * root.inactiveFillAlpha * root.inactiveOpacity)
+
+            // Moves from a position towards the target by at most the given distance.
+            function approach(from, distance) {
+                const d = Math.max(0, distance);
+                return from < target ? Math.min(target, from + d) : Math.max(target, from - d);
+            }
+
+            function moveTo(index) {
+                moveAnimator.stop();
+                if (target < 0 || index < 0) {
+                    fromStart = fromEnd = target = index;
+                    return;
+                }
+                // Continue from where the marker is now; same steps as in dots.frag.
+                const forward = target * 2 >= fromStart + fromEnd;
+                const lead = Math.abs(target - (forward ? fromEnd : fromStart));
+                const tail = Math.abs(target - (forward ? fromStart : fromEnd));
+                const travelled = Math.max(0, Math.min(1, phase - move)) * (lead + tail);
+                const start = approach(fromStart, forward ? travelled - lead : travelled);
+                const end = approach(fromEnd, forward ? travelled : travelled - lead);
+                fromStart = start;
+                fromEnd = end;
+                target = index;
+                move += 1;
+                moveAnimator.from = move;
+                moveAnimator.to = move + 1;
+                moveAnimator.start();
+            }
+
+            visible: root.style === root.styleDots
+            x: grid.x - padding
+            y: grid.y - padding
+            width: grid.width + 2 * padding
+            height: grid.height + 2 * padding
+            blending: true
+            fragmentShader: Qt.resolvedUrl("shaders/dots.frag.qsb")
+
+            Component.onCompleted: moveTo(root.shownIndex)
+
+            UniformAnimator {
+                id: moveAnimator
+                target: dots
+                uniform: "phase"
+                duration: 250
+                easing.type: Easing.OutQuad
+            }
+
+            Connections {
+                target: root
+                function onShownIndexChanged() {
+                    dots.moveTo(root.shownIndex);
                 }
             }
         }
