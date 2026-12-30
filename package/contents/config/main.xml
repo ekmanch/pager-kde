@@ -12,7 +12,7 @@
     </entry>
     <!-- 0 = none, 1 = liquid handoff, 2 = orbit, 3 = spring hop, 4 = cartwheel -->
     <entry name="pillsAnimation" type="Int">
-      <default>1</default>
+      <default>2</default>
     </entry>
     <!-- 0 = none, 1 = glide -->
     <entry name="dotsAnimation" type="Int">
