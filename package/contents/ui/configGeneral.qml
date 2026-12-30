@@ -17,6 +17,9 @@ KCM.SimpleKCM {
     property alias cfg_inactiveOpacity: inactiveOpacity.value
     property alias cfg_pillLength: pillLengthSpin.value
 
+    property int cfg_pillsAnimation
+    property int cfg_dotsAnimation
+
     // Size, spacing and margin are stored per style; the spin boxes below show
     // and edit the ones of the selected style.
     property int cfg_pillsSize
@@ -31,6 +34,8 @@ KCM.SimpleKCM {
 
     // Filled in by Plasma with the defaults from main.xml.
     property int cfg_styleDefault
+    property int cfg_pillsAnimationDefault
+    property int cfg_dotsAnimationDefault
     property bool cfg_scrollEnabledDefault
     property bool cfg_wrapAroundDefault
     property string cfg_activeColorDefault
@@ -51,6 +56,14 @@ KCM.SimpleKCM {
     // Config key prefix of the selected style.
     readonly property string stylePrefix: ["pills", "dots", "numbers"][styleCombo.currentIndex] ?? "pills"
 
+    // Animations per style, in the order of the values in main.xml. Numbers have
+    // none yet, so there is no config key for them either.
+    readonly property var animationNames: ({
+        pills: [i18n("None"), i18n("Liquid handoff"), i18n("Orbit"), i18n("Spring hop"), i18n("Cartwheel")],
+        dots: [i18n("None"), i18n("Glide")],
+        numbers: [i18n("None")]
+    })
+
     function styleValue(name) {
         return page["cfg_" + stylePrefix + name];
     }
@@ -60,7 +73,7 @@ KCM.SimpleKCM {
     }
 
     // Resets everything except the style, and only the selected style's
-    // size, spacing and margin.
+    // animation, size, spacing and margin.
     function restoreDefaults() {
         cfg_scrollEnabled = cfg_scrollEnabledDefault;
         cfg_wrapAround = cfg_wrapAroundDefault;
@@ -70,6 +83,9 @@ KCM.SimpleKCM {
         cfg_inactiveOpacity = cfg_inactiveOpacityDefault;
         if (cfg_style === 0) {
             cfg_pillLength = cfg_pillLengthDefault;
+        }
+        if (animationNames[stylePrefix].length > 1) {
+            setStyleValue("Animation", page["cfg_" + stylePrefix + "AnimationDefault"]);
         }
         for (const name of ["Size", "Spacing", "Margin"]) {
             setStyleValue(name, page["cfg_" + stylePrefix + name + "Default"]);
@@ -141,6 +157,22 @@ KCM.SimpleKCM {
                 i18n("Dots — dots with solid active dot"),
                 i18n("Numbers")
             ]
+        }
+
+        QQC2.ComboBox {
+            id: animationCombo
+            Kirigami.FormData.label: i18n("Animation:")
+            model: page.animationNames[page.stylePrefix]
+            enabled: count > 1
+            onActivated: index => page.setStyleValue("Animation", index)
+
+            // A new model resets the index, so it is set again after that.
+            Binding {
+                target: animationCombo
+                property: "currentIndex"
+                value: animationCombo.count > 1 ? page.styleValue("Animation") : 0
+            }
+            onModelChanged: Qt.callLater(() => currentIndex = count > 1 ? page.styleValue("Animation") : 0)
         }
 
         QQC2.CheckBox {
