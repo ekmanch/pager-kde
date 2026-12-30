@@ -40,6 +40,13 @@ PlasmoidItem {
     readonly property int spacing: Math.max(0, cfgSpacing)
     readonly property int margin: Math.max(0, cfgMargin)
 
+    // Most pill animations have the pill trade places with a dot, so it sits in a
+    // dot's place, with the dots far enough apart for its length. Otherwise the
+    // dots after it move aside.
+    readonly property bool pillInPlace: style === stylePills && Plasmoid.configuration.pillsAnimation > 1
+    readonly property int pillPitch: pillInPlace
+        ? Math.round((dotSize + pillLength) / 2 + spacing * 15 / 22) : dotSize + spacing
+
     // Pills and dots default to white on translucent white; numbers need the
     // accent colour to tell the active desktop apart.
     readonly property color activeColor: Plasmoid.configuration.activeColor !== ""
@@ -172,7 +179,7 @@ PlasmoidItem {
             }
             if (root.style === root.stylePills) {
                 // Matches the length of PillRow.
-                return (n - 1) * (root.dotSize + root.spacing) + root.pillLength;
+                return (n - 1) * root.pillPitch + root.pillLength;
             }
             return root.vertical ? grid.implicitHeight : grid.implicitWidth;
         }
@@ -192,7 +199,7 @@ PlasmoidItem {
 
             anchors.centerIn: parent
             columns: root.vertical ? 1 : Math.max(1, root.desktopCount)
-            spacing: root.spacing
+            spacing: root.style === root.stylePills ? root.pillPitch - root.dotSize : root.spacing
             horizontalItemAlignment: Grid.AlignHCenter
             verticalItemAlignment: Grid.AlignVCenter
 
@@ -213,7 +220,7 @@ PlasmoidItem {
                             return root.vertical ? label.implicitHeight : label.implicitWidth;
                         }
                         if (root.style === root.stylePills) {
-                            return active ? root.pillLength : root.dotSize;
+                            return active && !root.pillInPlace ? root.pillLength : root.dotSize;
                         }
                         return root.dotSize;
                     }
@@ -275,7 +282,8 @@ PlasmoidItem {
             index: root.shownIndex
             count: root.desktopCount
             dotSize: root.dotSize
-            spacing: root.spacing
+            pitch: root.pillPitch
+            inPlace: root.pillInPlace
             pillLength: root.pillLength
             pillThickness: root.pillThickness
             activeColor: root.solidColor
@@ -383,7 +391,7 @@ PlasmoidItem {
             acceptedButtons: Qt.LeftButton
 
             function indexAt(x, y) {
-                const reach = Math.max(root.spacing / 2, 2);
+                const reach = Math.max(grid.spacing / 2, 2);
                 for (let i = 0; i < repeater.count; ++i) {
                     const item = repeater.itemAt(i);
                     if (!item) {

@@ -1,4 +1,5 @@
 import QtQuick
+import "PillMotion.js" as Motion
 
 // The pills style: dots with a pill for the active desktop, and the animations
 // between desktops. Like the dots style it is a shader whose move runs on the
@@ -10,17 +11,22 @@ ShaderEffect {
     required property int index
     required property real count
     required property real dotSize
-    required property real spacing
+    // Between the centres of two dots.
+    required property real pitch
     required property real pillLength
     required property real pillThickness
     required property color activeColor
     required property color inactiveColor
     // 0 = none, 1 = liquid handoff, 2 = orbit, 3 = spring hop, 4 = cartwheel.
     required property real animation
+    // Whether the pill sits in a dot's place. If not, the dots after it move
+    // aside to make room for its length.
+    required property bool inPlace
     required property bool isVertical
     // Extra room around the row, for motion that goes past its ends.
     required property real overshoot
-    property int duration: 290
+    // For a move to the next desktop; longer ones take a little more.
+    property int duration: 250
 
     // Moves are numbered, and the phase runs from this move's number to the
     // next. If a frame still has the phase of the previous move, the new one just
@@ -28,76 +34,115 @@ ShaderEffect {
     // only brought up to date when the animation stops.
     property real phase: 0
     property real move: 0
-    property real fromIndex: -1
-    property real toIndex: -1
-    // The desktop to go on to once the current move is over, or -1.
-    property int queued: -1
-    property bool backwards: false
 
-    readonly property real pitch: dotSize + spacing
+    // The current move, as planned by PillMotion.js, and what the shader needs
+    // of it.
+    property var current: null
+    property real moving: 0
+    property real origin: 0
+    property real target: -1
+    property real midway: 0
+    property real direction: 1
+    property real slope: 0
+    property real height0: 0
+    property vector4d pill0: Qt.vector4d(0, 0, 0, 0)
+    property real angle0: 0
+    // Orbit: the dot the pill trades places with.
+    property real hasPartner: 0
+    property vector4d partner0: Qt.vector4d(0, 0, 0, 0)
+    property real partnerAngle0: 0
+    // Liquid handoff: air, stretch, land and load when the move began.
+    property vector4d flow0: Qt.vector4d(0, 0, 0, 0)
+    // Dots that change during the move.
+    property matrix4x4 mark0
+    property matrix4x4 mark1
+    property matrix4x4 mark2
+    property matrix4x4 mark3
+    property matrix4x4 mark4
+    property matrix4x4 mark5
+
     readonly property real rowLength: Math.max(0, count - 1) * pitch + pillLength
     readonly property real room: (isVertical ? width : height) / 2
-    readonly property vector2d origin: Qt.vector2d(
+    readonly property vector2d rowStart: Qt.vector2d(
         Math.round(((isVertical ? height : width) - rowLength) / 2), Math.round(room))
     readonly property real vertical: isVertical ? 1 : 0
+    readonly property real swaps: inPlace ? 1 : 0
     readonly property size area: Qt.size(width, height)
 
-    function jumpTo(target) {
+    function jumpTo(index) {
         animator.stop();
-        queued = -1;
-        backwards = false;
-        fromIndex = toIndex = target;
+        moving = 0;
+        current = null;
+        target = index;
     }
 
-    function begin(target) {
-        // A reversed move ended where it came from.
-        fromIndex = backwards ? fromIndex : toIndex;
-        toIndex = target;
-        backwards = false;
-        queued = -1;
-        move += 1;
-        run(move, move + 1, duration);
-    }
-
-    function run(from, to, time) {
-        animator.from = from;
-        animator.to = to;
-        animator.duration = Math.max(1, Math.round(Math.abs(to - from) * time));
-        animator.start();
-    }
-
-    function moveTo(target) {
-        if (animation < 1 || toIndex < 0 || target < 0) {
-            jumpTo(target);
+    // Goes straight to a desktop. A pill that is already on its way carries on
+    // from where it is.
+    function moveTo(index) {
+        if (animation < 1 || target < 0 || index < 0 || target >= count || index >= count) {
+            jumpTo(index);
             return;
         }
-        if (!animator.running) {
-            if (target !== (backwards ? fromIndex : toIndex)) {
-                begin(target);
-            }
+        if (index === target) {
             return;
         }
+        const running = animator.running;
         animator.stop();
-        const now = Math.max(move, Math.min(move + 1, phase));
-        if (target === fromIndex || target === toIndex) {
-            // Turn around, or carry on.
-            queued = -1;
-            backwards = target === fromIndex;
-            run(now, backwards ? move : move + 1, duration);
+
+        const state = running && current ? Motion.pose(current, Motion.clamp(phase - move, 0, 1))
+            : Motion.resting({
+                count: count, dot: dotSize, length: pillLength, thickness: pillThickness, pitch: pitch
+            }, target);
+        const m = Motion.plan(animation, {
+            count: count, dot: dotSize, length: pillLength, thickness: pillThickness, pitch: pitch,
+            room: room, unit: dotSize / 22, time: duration
+        }, state, index);
+
+        current = m;
+        origin = m.origin;
+        target = index;
+        midway = m.midway ? 1 : 0;
+        direction = m.direction;
+        slope = m.slope;
+        height0 = m.height;
+        if (animation === Motion.LIQUID) {
+            flow0 = Qt.vector4d(state.air, state.stretch, state.land, state.load);
         } else {
-            // Finish this move quickly, then go on to the next.
-            queued = target;
-            run(now, backwards ? move : move + 1, 65);
+            const p = state.pill;
+            pill0 = Qt.vector4d(p[0], p[1], p[2], p[3]);
+            angle0 = p[4] % 360;
+            hasPartner = m.partner ? 1 : 0;
+            if (m.partner) {
+                partner0 = Qt.vector4d(m.partner[0], m.partner[1], m.partner[2], m.partner[3]);
+                partnerAngle0 = m.partner[4];
+            }
+            const marks = m.marks.map(c => Qt.matrix4x4(
+                c.from[0], c.from[4], c.near, 0,
+                c.from[1], c.size, c.index, 0,
+                c.from[2], c.start, 0, 0,
+                c.from[3], c.stop, 0, 0));
+            const unused = Qt.matrix4x4(0, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1, 0, 0);
+            mark0 = marks[0] ?? unused;
+            mark1 = marks[1] ?? unused;
+            mark2 = marks[2] ?? unused;
+            mark3 = marks[3] ?? unused;
+            mark4 = marks[4] ?? unused;
+            mark5 = marks[5] ?? unused;
         }
+        moving = 1;
+        move += 1;
+        animator.from = move;
+        animator.to = move + 1;
+        animator.duration = m.time;
+        animator.start();
     }
 
     onIndexChanged: moveTo(index)
     onAnimationChanged: jumpTo(index)
-    onCountChanged: {
-        if (Math.max(fromIndex, toIndex) >= count) {
-            jumpTo(index);
-        }
-    }
+    onPitchChanged: jumpTo(index)
+    onDotSizeChanged: jumpTo(index)
+    onPillLengthChanged: jumpTo(index)
+    onCountChanged: jumpTo(index)
     Component.onCompleted: jumpTo(index)
 
     blending: true
@@ -107,10 +152,5 @@ ShaderEffect {
         id: animator
         target: pills
         uniform: "phase"
-        onFinished: {
-            if (pills.queued >= 0) {
-                pills.begin(pills.queued);
-            }
-        }
     }
 }
