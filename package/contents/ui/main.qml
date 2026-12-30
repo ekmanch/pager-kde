@@ -50,6 +50,13 @@ PlasmoidItem {
     readonly property real activeOpacity: Plasmoid.configuration.activeOpacity / 100
     readonly property real inactiveOpacity: Plasmoid.configuration.inactiveOpacity / 100
 
+    // What pills and dots are drawn with: the colours above with everything that
+    // makes them translucent worked in.
+    readonly property color solidColor: Qt.rgba(activeColor.r, activeColor.g, activeColor.b,
+                                                activeColor.a * activeOpacity)
+    readonly property color dotColor: Qt.rgba(inactiveColor.r, inactiveColor.g, inactiveColor.b,
+                                              inactiveColor.a * inactiveFillAlpha * inactiveOpacity)
+
     readonly property int desktopCount: desktopInfo.numberOfDesktops
     readonly property int currentIndex: desktopInfo.desktopIds.indexOf(desktopInfo.currentDesktop)
 
@@ -144,13 +151,6 @@ PlasmoidItem {
         switchTo(next);
     }
 
-    function mix(a, b, t) {
-        return Qt.rgba(a.r + (b.r - a.r) * t,
-                       a.g + (b.g - a.g) * t,
-                       a.b + (b.b - a.b) * t,
-                       a.a + (b.a - a.a) * t);
-    }
-
     TaskManager.VirtualDesktopInfo {
         id: desktopInfo
     }
@@ -171,7 +171,7 @@ PlasmoidItem {
                 return 0;
             }
             if (root.style === root.stylePills) {
-                // Fixed, so the panel layout does not jitter while the pill animates.
+                // Matches the length of PillRow.
                 return (n - 1) * (root.dotSize + root.spacing) + root.pillLength;
             }
             return root.vertical ? grid.implicitHeight : grid.implicitWidth;
@@ -206,22 +206,14 @@ PlasmoidItem {
 
                     required property int index
 
-                    // 0 = inactive, 1 = active; everything visual is derived from it.
-                    property real activeness: index === root.shownIndex ? 1 : 0
-                    Behavior on activeness {
-                        NumberAnimation {
-                            duration: 150
-                            easing.type: Easing.OutCubic
-                        }
-                    }
-
+                    readonly property bool active: index === root.shownIndex
                     readonly property bool isNumber: root.style === root.styleNumbers
                     readonly property real mainLength: {
                         if (isNumber) {
                             return root.vertical ? label.implicitHeight : label.implicitWidth;
                         }
                         if (root.style === root.stylePills) {
-                            return root.dotSize + (root.pillLength - root.dotSize) * activeness;
+                            return active ? root.pillLength : root.dotSize;
                         }
                         return root.dotSize;
                     }
@@ -231,37 +223,19 @@ PlasmoidItem {
                         }
                         return root.dotSize;
                     }
-                    readonly property color blendedColor: root.mix(root.inactiveColor, root.activeColor, activeness)
+                    readonly property color labelColor: active ? root.activeColor : root.inactiveColor
 
                     width: root.vertical ? crossLength : mainLength
                     height: root.vertical ? mainLength : crossLength
-                    opacity: root.inactiveOpacity + (root.activeOpacity - root.inactiveOpacity) * activeness
 
-                    Rectangle {
-                        readonly property real thickness: root.style === root.stylePills
-                            ? root.dotSize + (root.pillThickness - root.dotSize) * cell.activeness
-                            : root.dotSize
-
-                        anchors.centerIn: parent
-                        // Dots are drawn by the shader below.
-                        visible: root.style === root.stylePills
-                        width: root.vertical ? thickness : cell.mainLength
-                        height: root.vertical ? cell.mainLength : thickness
-                        radius: Math.min(width, height) / 2
-                        antialiasing: true
-
-                        // Inactive pills and dots get a translucent fill that turns
-                        // solid when active.
-                        color: root.mix(Qt.rgba(root.inactiveColor.r, root.inactiveColor.g, root.inactiveColor.b,
-                                                root.inactiveColor.a * root.inactiveFillAlpha),
-                                        root.activeColor, cell.activeness)
-                    }
-
+                    // Pills and dots are drawn by the shaders below, their cells only
+                    // tell which desktop is under the mouse.
                     Text {
                         id: label
 
                         anchors.centerIn: parent
                         visible: cell.isNumber
+                        opacity: cell.active ? root.activeOpacity : root.inactiveOpacity
                         text: cell.index + 1
                         // Panel recolouring widgets (e.g. Panel Colorizer) assign a
                         // colour to every Text in the panel. That would silently drop
@@ -269,16 +243,16 @@ PlasmoidItem {
                         // has, no change signal fires to restore it. So the colour is
                         // pushed in imperatively instead, and taken back whenever
                         // something else changes it.
-                        color: cell.blendedColor
+                        color: cell.labelColor
                         onColorChanged: {
-                            if (!Qt.colorEqual(color, cell.blendedColor)) {
-                                color = cell.blendedColor;
+                            if (!Qt.colorEqual(color, cell.labelColor)) {
+                                color = cell.labelColor;
                             }
                         }
                         Connections {
                             target: cell
-                            function onBlendedColorChanged() {
-                                label.color = cell.blendedColor;
+                            function onLabelColorChanged() {
+                                label.color = cell.labelColor;
                             }
                         }
                         font.family: Kirigami.Theme.defaultFont.family
@@ -287,6 +261,28 @@ PlasmoidItem {
                     }
                 }
             }
+        }
+
+        PillRow {
+            anchors.fill: parent
+            // Along the row; across it the panel's thickness is all there is.
+            anchors.leftMargin: root.vertical ? 0 : -overshoot
+            anchors.rightMargin: anchors.leftMargin
+            anchors.topMargin: root.vertical ? -overshoot : 0
+            anchors.bottomMargin: anchors.topMargin
+
+            visible: root.style === root.stylePills
+            index: root.shownIndex
+            count: root.desktopCount
+            dotSize: root.dotSize
+            spacing: root.spacing
+            pillLength: root.pillLength
+            pillThickness: root.pillThickness
+            activeColor: root.solidColor
+            inactiveColor: root.dotColor
+            animation: Plasmoid.configuration.pillsAnimation
+            isVertical: root.vertical
+            overshoot: Math.ceil(root.dotSize / 2)
         }
 
         // Dots style: one solid marker moves between the dots. It first stretches
@@ -319,10 +315,8 @@ PlasmoidItem {
             readonly property real padding: 1
             readonly property real vertical: root.vertical ? 1 : 0
             readonly property size area: Qt.size(width, height)
-            readonly property color markerColor: Qt.rgba(root.activeColor.r, root.activeColor.g, root.activeColor.b,
-                                                         root.activeColor.a * root.activeOpacity)
-            readonly property color dotColor: Qt.rgba(root.inactiveColor.r, root.inactiveColor.g, root.inactiveColor.b,
-                                                      root.inactiveColor.a * root.inactiveFillAlpha * root.inactiveOpacity)
+            readonly property color markerColor: root.solidColor
+            readonly property color dotColor: root.dotColor
 
             // Moves from a position towards the target by at most the given distance.
             function approach(from, distance) {
@@ -332,7 +326,7 @@ PlasmoidItem {
 
             function moveTo(index) {
                 moveAnimator.stop();
-                if (target < 0 || index < 0) {
+                if (target < 0 || index < 0 || Plasmoid.configuration.dotsAnimation < 1) {
                     fromStart = fromEnd = target = index;
                     return;
                 }
