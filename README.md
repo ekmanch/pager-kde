@@ -14,6 +14,31 @@ Three styles, selectable in the widget settings.
 | ![Pills style](docs/media/pill-style.gif) | ![Dots style](docs/media/dot-style.gif) | ![Numbers style](docs/media/number-style.gif) |
 | Translucent dots, with the current desktop drawn as a solid white pill | Translucent dots, with the current desktop drawn as a solid white dot | Desktop numbers, with the current one coloured |
 
+## Animations
+
+Each style has its own animation setting, and "None" turns it off. The styles
+above are shown with their default animation.
+
+### Pills
+
+| Liquid handoff (default) | Orbit | Spring hop |
+| :---: | :---: | :---: |
+| ![Pills with Liquid handoff](docs/media/pill-style.gif) | ![Pills with Orbit](docs/media/pill-orbit.gif) | ![Pills with Spring hop](docs/media/pill-spring-hop.gif) |
+| **Cartwheel** | **None** | |
+| ![Pills with Cartwheel](docs/media/pill-cartwheel.gif) | ![Pills without animation](docs/media/pill-none.gif) | |
+
+### Dots
+
+| Glide (default) | None |
+| :---: | :---: |
+| ![Dots with Glide](docs/media/dot-style.gif) | ![Dots without animation](docs/media/dot-none.gif) |
+
+### Numbers
+
+| None |
+| :---: |
+| ![Numbers without animation](docs/media/number-style.gif) |
+
 ## Install
 
 ```sh
