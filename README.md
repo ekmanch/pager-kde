@@ -21,11 +21,11 @@ above are shown with their default animation.
 
 ### Pills
 
-| Orbit (default) | Liquid handoff | Spring hop |
+| Pulse (default) | Liquid handoff | Orbit |
 | :---: | :---: | :---: |
-| ![Pills with Orbit](docs/media/pill-style.gif) | ![Pills with Liquid handoff](docs/media/pill-liquid-handoff.gif) | ![Pills with Spring hop](docs/media/pill-spring-hop.gif) |
-| **Cartwheel** | **Pulse** | **None** |
-| ![Pills with Cartwheel](docs/media/pill-cartwheel.gif) | ![Pills with Pulse](docs/media/pill-pulse.gif) | ![Pills without animation](docs/media/pill-none.gif) |
+| ![Pills with Pulse](docs/media/pill-style.gif) | ![Pills with Liquid handoff](docs/media/pill-liquid-handoff.gif) | ![Pills with Orbit](docs/media/pill-orbit.gif) |
+| **Cartwheel** | **Spring hop** | **None** |
+| ![Pills with Cartwheel](docs/media/pill-cartwheel.gif) | ![Pills with Spring hop](docs/media/pill-spring-hop.gif) | ![Pills without animation](docs/media/pill-none.gif) |
 
 ### Dots
 

@@ -13,7 +13,7 @@
     <!-- 0 = none, 1 = liquid handoff, 2 = orbit, 3 = spring hop, 4 = cartwheel,
          5 = pulse -->
     <entry name="pillsAnimation" type="Int">
-      <default>2</default>
+      <default>5</default>
     </entry>
     <!-- 0 = none, 1 = glide, 2 = pulse -->
     <entry name="dotsAnimation" type="Int">
