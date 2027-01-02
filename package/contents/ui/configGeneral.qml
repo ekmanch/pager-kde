@@ -59,8 +59,9 @@ KCM.SimpleKCM {
     // Animations per style, in the order of the values in main.xml. Numbers have
     // none yet, so there is no config key for them either.
     readonly property var animationNames: ({
-        pills: [i18n("None"), i18n("Liquid handoff"), i18n("Orbit"), i18n("Spring hop"), i18n("Cartwheel")],
-        dots: [i18n("None"), i18n("Glide")],
+        pills: [i18n("None"), i18n("Liquid handoff"), i18n("Orbit"), i18n("Spring hop"), i18n("Cartwheel"),
+                i18n("Pulse")],
+        dots: [i18n("None"), i18n("Glide"), i18n("Pulse")],
         numbers: [i18n("None")]
     })
 

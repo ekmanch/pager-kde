@@ -40,6 +40,10 @@ PlasmoidItem {
     readonly property int spacing: Math.max(0, cfgSpacing)
     readonly property int margin: Math.max(0, cfgMargin)
 
+    // The pulse animation is the same for pills and dots, and drawn by PulseRow.
+    readonly property bool pulses: (style === stylePills && Plasmoid.configuration.pillsAnimation === 5)
+        || (style === styleDots && Plasmoid.configuration.dotsAnimation === 2)
+
     // Most pill animations have the pill trade places with a dot, so it sits in a
     // dot's place, with the dots far enough apart for its length. Otherwise the
     // dots after it move aside.
@@ -278,7 +282,7 @@ PlasmoidItem {
             anchors.topMargin: root.vertical ? -overshoot : 0
             anchors.bottomMargin: anchors.topMargin
 
-            visible: root.style === root.stylePills
+            visible: root.style === root.stylePills && !root.pulses
             index: root.shownIndex
             count: root.desktopCount
             dotSize: root.dotSize
@@ -288,9 +292,35 @@ PlasmoidItem {
             pillThickness: root.pillThickness
             activeColor: root.solidColor
             inactiveColor: root.dotColor
-            animation: Plasmoid.configuration.pillsAnimation
+            animation: root.pulses ? 0 : Plasmoid.configuration.pillsAnimation
             isVertical: root.vertical
             overshoot: Math.ceil(root.dotSize / 2)
+        }
+
+        PulseRow {
+            // Room for the pulse of the first and last desktop.
+            readonly property real overshoot: Math.ceil(root.dotSize / 2)
+
+            anchors.fill: parent
+            anchors.leftMargin: root.vertical ? 0 : -overshoot
+            anchors.rightMargin: anchors.leftMargin
+            anchors.topMargin: root.vertical ? -overshoot : 0
+            anchors.bottomMargin: anchors.topMargin
+
+            visible: root.pulses
+            running: root.pulses
+            index: root.shownIndex
+            count: root.desktopCount
+            dotSize: root.dotSize
+            pitch: pill ? root.pillPitch : root.dotSize + root.spacing
+            pill: root.style === root.stylePills
+            activeLength: pill ? root.pillLength : root.dotSize
+            activeThickness: pill ? root.pillThickness : root.dotSize
+            activeColor: root.solidColor
+            inactiveColor: root.dotColor
+            isVertical: root.vertical
+            first: Qt.vector2d((root.vertical ? grid.y : grid.x) + root.dotSize / 2 + overshoot,
+                               (root.vertical ? grid.x : grid.y) + root.dotSize / 2)
         }
 
         // Dots style: one solid marker moves between the dots. It first stretches
@@ -334,7 +364,7 @@ PlasmoidItem {
 
             function moveTo(index) {
                 moveAnimator.stop();
-                if (target < 0 || index < 0 || Plasmoid.configuration.dotsAnimation < 1) {
+                if (target < 0 || index < 0 || Plasmoid.configuration.dotsAnimation !== 1) {
                     fromStart = fromEnd = target = index;
                     return;
                 }
@@ -354,7 +384,7 @@ PlasmoidItem {
                 moveAnimator.start();
             }
 
-            visible: root.style === root.styleDots
+            visible: root.style === root.styleDots && !root.pulses
             x: grid.x - padding
             y: grid.y - padding
             width: grid.width + 2 * padding
