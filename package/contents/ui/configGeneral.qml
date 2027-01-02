@@ -56,14 +56,29 @@ KCM.SimpleKCM {
     // Config key prefix of the selected style.
     readonly property string stylePrefix: ["pills", "dots", "numbers"][styleCombo.currentIndex] ?? "pills"
 
-    // Animations per style, in the order of the values in main.xml. Numbers have
-    // none yet, so there is no config key for them either.
-    readonly property var animationNames: ({
-        pills: [i18n("None"), i18n("Liquid handoff"), i18n("Orbit"), i18n("Spring hop"), i18n("Cartwheel"),
-                i18n("Pulse")],
-        dots: [i18n("None"), i18n("Glide"), i18n("Pulse")],
-        numbers: [i18n("None")]
+    // Animations per style, in the order of the list, with their values in
+    // main.xml. Numbers have none yet, so there is no config key for them either.
+    readonly property var animations: ({
+        pills: [
+            { value: 0, text: i18n("None") },
+            { value: 5, text: i18n("Pulse") },
+            { value: 1, text: i18n("Liquid handoff") },
+            { value: 2, text: i18n("Orbit") },
+            { value: 4, text: i18n("Cartwheel") },
+            { value: 3, text: i18n("Spring hop") }
+        ],
+        dots: [
+            { value: 0, text: i18n("None") },
+            { value: 1, text: i18n("Glide") },
+            { value: 2, text: i18n("Pulse") }
+        ],
+        numbers: [
+            { value: 0, text: i18n("None") }
+        ]
     })
+    // Where the selected style's animation is in its list.
+    readonly property int animationIndex: animations[stylePrefix].length > 1
+        ? Math.max(0, animations[stylePrefix].findIndex(a => a.value === styleValue("Animation"))) : 0
 
     function styleValue(name) {
         return page["cfg_" + stylePrefix + name];
@@ -85,7 +100,7 @@ KCM.SimpleKCM {
         if (cfg_style === 0) {
             cfg_pillLength = cfg_pillLengthDefault;
         }
-        if (animationNames[stylePrefix].length > 1) {
+        if (animations[stylePrefix].length > 1) {
             setStyleValue("Animation", page["cfg_" + stylePrefix + "AnimationDefault"]);
         }
         for (const name of ["Size", "Spacing", "Margin"]) {
@@ -163,17 +178,19 @@ KCM.SimpleKCM {
         QQC2.ComboBox {
             id: animationCombo
             Kirigami.FormData.label: i18n("Animation:")
-            model: page.animationNames[page.stylePrefix]
+            model: page.animations[page.stylePrefix]
+            textRole: "text"
+            valueRole: "value"
             enabled: count > 1
-            onActivated: index => page.setStyleValue("Animation", index)
+            onActivated: page.setStyleValue("Animation", currentValue)
 
             // A new model resets the index, so it is set again after that.
             Binding {
                 target: animationCombo
                 property: "currentIndex"
-                value: animationCombo.count > 1 ? page.styleValue("Animation") : 0
+                value: page.animationIndex
             }
-            onModelChanged: Qt.callLater(() => currentIndex = count > 1 ? page.styleValue("Animation") : 0)
+            onModelChanged: Qt.callLater(() => currentIndex = page.animationIndex)
         }
 
         QQC2.CheckBox {
